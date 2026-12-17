@@ -1,6 +1,7 @@
-## v1.2.19-pre.3 (prerelease)
+## v1.2.19 (patch)
 
-Changes since v1.2.19-pre.2:
+Changes since v1.2.18:
 
-- Bump TestableIO.System.IO.Abstractions.TestingHelpers from 23.1.0 to 23.1.1 (dependabot[bot])
+- Drop a known path whose file was deleted or changed when rescanning its folder [patch] (#290) (matt-edmondson)
+- Read a CSV with CR-only line endings, and fail one with no data rows [patch] (#289) (matt-edmondson)
 
