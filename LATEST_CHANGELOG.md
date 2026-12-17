@@ -1,7 +1,6 @@
-## v1.2.19 (patch)
+## v1.2.20 (patch)
 
-Changes since v1.2.18:
+Changes since v1.2.19:
 
-- Drop a known path whose file was deleted or changed when rescanning its folder [patch] (#290) (matt-edmondson)
-- Read a CSV with CR-only line endings, and fail one with no data rows [patch] (#289) (matt-edmondson)
+- ci: call the shared Update SDKs workflow instead of the inline script (#298) (matt-edmondson)
 
