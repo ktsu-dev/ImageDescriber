@@ -289,7 +289,12 @@ internal sealed class Scan : BaseVerb<Scan>
 			hashByPath[kvp.Key.WeakString] = kvp.Value;
 		}
 
-		string rootPrefix = System.IO.Path.TrimEndingDirectorySeparator(root.WeakString) + System.IO.Path.DirectorySeparatorChar;
+		// TrimEndingDirectorySeparator keeps the separator of a filesystem root ("/", "E:\"), so
+		// appending another would leave a prefix no stored path starts with
+		string trimmedRoot = System.IO.Path.TrimEndingDirectorySeparator(root.WeakString);
+		string rootPrefix = System.IO.Path.EndsInDirectorySeparator(trimmedRoot)
+			? trimmedRoot
+			: trimmedRoot + System.IO.Path.DirectorySeparatorChar;
 		int prunedPaths = 0;
 		int orphanedRecords = 0;
 		foreach (ImageDescription description in descriptions.Values)
