@@ -1,6 +1,7 @@
-## v1.2.20 (patch)
+## v1.2.21 (patch)
 
-Changes since v1.2.19:
+Changes since v1.2.20:
 
-- ci: call the shared Update SDKs workflow instead of the inline script (#298) (matt-edmondson)
+- Prune stale paths when the scanned folder is a filesystem root [patch] (Claude)
+- Exit 1 when Configure can't save because another run holds the store lock [patch] (Claude)
 
