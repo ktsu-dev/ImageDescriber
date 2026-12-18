@@ -55,7 +55,9 @@ internal sealed class Configure : BaseVerb<Configure>
 		using StoreLock? storeLock = StoreLock.TryAcquire(StoreLock.StorePath);
 		if (storeLock is null)
 		{
+			// Nothing was saved, so a script or scheduler has to see a failure, not success
 			Console.WriteLine(StoreLock.BusyMessage);
+			Failed = true;
 			return;
 		}
 

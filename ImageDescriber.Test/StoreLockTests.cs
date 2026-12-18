@@ -66,6 +66,7 @@ public class StoreLockTests
 		using StringWriter output = new();
 		List<bool> lockFreeAtPrompt = [];
 		StoreLock? heldByAnotherRun = null;
+		Configure configure = new();
 
 		// Every prompt checks that a concurrent Scan or Import could take the lock. The last answer then
 		// takes it, as a run starting just before Configure saves would, so the test never writes the
@@ -93,7 +94,7 @@ public class StoreLockTests
 			Program.Settings = new PersistentState();
 			Console.SetIn(input);
 			Console.SetOut(output);
-			new Configure().Run();
+			configure.Run();
 		}
 		finally
 		{
@@ -109,6 +110,7 @@ public class StoreLockTests
 		string text = output.ToString();
 		Assert.Contains(StoreLock.BusyMessage, text);
 		Assert.DoesNotContain("Settings saved.", text);
+		Assert.IsTrue(configure.Failed, "A Configure that saved nothing because the store is locked must exit non-zero");
 	}
 
 	[TestMethod]
