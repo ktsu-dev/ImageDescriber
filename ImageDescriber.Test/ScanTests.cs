@@ -1157,6 +1157,24 @@ public class ScanTests
 	}
 
 	[TestMethod]
+	public void PruneStaleKnownPathsDropsADeletedFileWhenTheScannedFolderIsAFilesystemRoot()
+	{
+		// A root such as "/" or "E:\" already ends in a separator, which TrimEndingDirectorySeparator
+		// keeps, so the prefix must not gain a second one
+		string root = Path.GetPathRoot(Path.GetTempPath())!;
+		AbsoluteFilePath gone = Path.Combine(root, $"nonexistent-{Guid.NewGuid():N}", "a.jpg").As<AbsoluteFilePath>();
+		ImageDescription description = new() { Hash = "0123", Description = "An image." };
+		description.KnownPaths.Add(gone);
+		Dictionary<string, ImageDescription> descriptions = new() { [description.Hash] = description };
+
+		(int pruned, int orphaned) = Scan.PruneStaleKnownPaths(descriptions, root.As<AbsoluteDirectoryPath>(), new Dictionary<AbsoluteFilePath, string>());
+
+		Assert.AreEqual(1, pruned);
+		Assert.AreEqual(1, orphaned);
+		Assert.IsEmpty(description.KnownPaths);
+	}
+
+	[TestMethod]
 	public void PruneStaleKnownPathsKeepsAnUnchangedFile()
 	{
 		string root = NewTempDirectory();
