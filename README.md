@@ -64,7 +64,7 @@ ImageDescriber Stats
 | `Scan` | Hash images in a directory and describe each unique one. |
 | `Search` | Keyword search across stored descriptions, suggested file names and known paths, folder names included. An entry matches when every keyword starts a word, in any order: `sun` finds "sunset", but `cat` doesn't find "located". |
 | `Configure` | Edit endpoint, model, concurrency, and prompt templates. |
-| `Export` | Dump the database to JSON or CSV. |
+| `Export` | Dump the database to JSON or CSV. A CSV cell that a spreadsheet would run as a formula (one starting with `=`, `+`, `-`, `@`, tab or carriage return) is written with a leading `'`, which `Import` removes again. |
 | `Import` | Merge a JSON or CSV export back into the database. |
 | `Stats` | Print database statistics — total descriptions, total file size, models used, date range, duplicate count, and average description length. |
 

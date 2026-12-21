@@ -341,14 +341,17 @@ internal sealed class Import : BaseVerb<Import>
 					continue;
 				}
 
+				// Export prefixes a field that a spreadsheet would run as a formula with an apostrophe
+				List<string> values = [.. fields.Select(RestoreFormula)];
+
 				// Fields: Hash, SuggestedFileName, KnownPaths, Model, DescribedAt, FileSizeBytes, Description
-				string hash = fields[0];
-				FileName suggestedFileName = fields[1].As<FileName>();
-				List<AbsoluteFilePath> knownPaths = [.. SplitKnownPaths(fields[2]).Select(p => p.As<AbsoluteFilePath>())];
-				OllamaModelName model = fields[3].As<OllamaModelName>();
-				DateTime describedAt = DateTime.Parse(fields[4], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-				long fileSizeBytes = long.Parse(fields[5], CultureInfo.InvariantCulture);
-				string description = fields[6];
+				string hash = values[0];
+				FileName suggestedFileName = values[1].As<FileName>();
+				List<AbsoluteFilePath> knownPaths = [.. SplitKnownPaths(values[2]).Select(p => p.As<AbsoluteFilePath>())];
+				OllamaModelName model = values[3].As<OllamaModelName>();
+				DateTime describedAt = DateTime.Parse(values[4], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
+				long fileSizeBytes = long.Parse(values[5], CultureInfo.InvariantCulture);
+				string description = values[6];
 
 				entries.Add(new ImageDescription
 				{
@@ -379,6 +382,23 @@ internal sealed class Import : BaseVerb<Import>
 		}
 
 		return entries;
+	}
+
+	/// <summary>
+	/// Undoes <see cref="Export.NeutralizeFormula"/>: removes one leading apostrophe from a field
+	/// that is apostrophes followed by a formula character, and leaves any other field as it is.
+	/// </summary>
+	internal static string RestoreFormula(string field)
+	{
+		if (field.Length < 2 || field[0] != '\'')
+		{
+			return field;
+		}
+
+		string afterApostrophes = field.TrimStart('\'');
+		return afterApostrophes.Length > 0 && Export.FormulaTriggers.Contains(afterApostrophes[0])
+			? field[1..]
+			: field;
 	}
 
 	private static bool IsHeader(List<string> fields) =>
