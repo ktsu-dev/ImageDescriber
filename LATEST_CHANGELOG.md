@@ -1,7 +1,6 @@
-## v1.2.21 (patch)
+## v1.2.22-pre.1 (prerelease)
 
-Changes since v1.2.20:
+Changes since v1.2.21:
 
-- Prune stale paths when the scanned folder is a filesystem root [patch] (Claude)
-- Exit 1 when Configure can't save because another run holds the store lock [patch] (Claude)
+- Pin ktsu SDKs to one version (github-actions[bot])
 
