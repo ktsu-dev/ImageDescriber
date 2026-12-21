@@ -269,7 +269,7 @@ internal sealed class Scan : BaseVerb<Scan>
 	/// </summary>
 	/// <remarks>
 	/// Paths outside <paramref name="root"/> are left alone, so scanning one folder never prunes another.
-	/// A path that still exists but that this scan did not hash, such as one behind an unreadable
+	/// A path that still exists, or that can't be checked, but that this scan did not hash, such as one behind an unreadable
 	/// folder or a directory symlink, or one whose hash failed, is kept, since nothing shows it changed.
 	/// A record left with no paths is kept, so its description isn't lost if the file comes back.
 	/// </remarks>
@@ -303,7 +303,7 @@ internal sealed class Scan : BaseVerb<Scan>
 				IsUnder(path.WeakString) &&
 				(hashByPath.TryGetValue(path.WeakString, out string? hash)
 					? !string.Equals(hash, description.Hash, StringComparison.OrdinalIgnoreCase)
-					: !File.Exists(path.WeakString)));
+					: IsCertainlyGone(path.WeakString)));
 			prunedPaths += removed;
 			if (removed > 0 && description.KnownPaths.Count == 0)
 			{
@@ -312,6 +312,24 @@ internal sealed class Scan : BaseVerb<Scan>
 		}
 
 		return (prunedPaths, orphanedRecords);
+
+		// File.Exists answers false, rather than throwing, for a file behind a folder the caller can't
+		// traverse, which this scan skipped too. Only a path the filesystem reports as missing is gone.
+		static bool IsCertainlyGone(string path)
+		{
+			try
+			{
+				return (File.GetAttributes(path) & FileAttributes.Directory) != 0;
+			}
+			catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+			{
+				return true;
+			}
+			catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+			{
+				return false;
+			}
+		}
 
 		bool IsUnder(string path) =>
 			path.StartsWith(rootPrefix, comparison) ||
