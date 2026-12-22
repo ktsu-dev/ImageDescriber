@@ -78,7 +78,9 @@ internal sealed class Menu : BaseVerb<Menu>
 	/// again after each verb runs. The repeater loops until it is asked to close, so the Exit item
 	/// closes the repeater itself; setting a flag outside it would never be seen.
 	/// </summary>
-	internal static (ControlRepeater Repeater, LabelMenuItem ExitItem) CreateScrollMenu(Type[] verbs)
+	/// <param name="verbs">The verbs to list above Exit.</param>
+	/// <param name="menuRepeater">The repeater to show the menu in; a new one when null. Tests pass their own.</param>
+	internal static (ControlRepeater Repeater, LabelMenuItem ExitItem) CreateScrollMenu(Type[] verbs, ControlRepeater? menuRepeater = null)
 	{
 		ScrollMenu scrollMenu = new()
 		{
@@ -87,10 +89,8 @@ internal sealed class Menu : BaseVerb<Menu>
 			KeepHighlightingOnClose = true,
 		};
 
-		ControlRepeater menuRepeater = new()
-		{
-			Control = scrollMenu,
-		};
+		menuRepeater ??= new();
+		menuRepeater.Control = scrollMenu;
 
 		LabelMenuItem[] menuItems = [.. verbs.Select(CreateMenuItem)];
 

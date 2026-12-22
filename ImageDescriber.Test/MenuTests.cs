@@ -95,26 +95,39 @@ public class MenuTests
 	[TestMethod]
 	public void ScrollMenuExitEndsTheMenuOnTheFirstChoice()
 	{
-		(ControlRepeater repeater, DustInTheWind.ConsoleTools.Controls.Menus.MenuItems.LabelMenuItem exitItem) =
-			Menu.CreateScrollMenu([typeof(Search)]);
+		LoopOnlyRepeater repeater = new();
+		(_, DustInTheWind.ConsoleTools.Controls.Menus.MenuItems.LabelMenuItem exitItem) =
+			Menu.CreateScrollMenu([typeof(Search)], repeater);
 
 		// The real ScrollMenu needs a Windows console, so a stand-in chooses Exit each time the
-		// repeater shows it. The repeater itself, which decides whether to show it again, is real.
+		// repeater shows it. The repeater's own loop, which decides whether to show it again, is real.
 		ChooseOnDisplay standIn = new(exitItem.Command.Execute);
 		repeater.Control = standIn;
 
-		repeater.Display();
+		repeater.RunLoop();
 
 		Assert.AreEqual(1, standIn.Displays, "Choosing Exit should end the menu instead of showing it again.");
 	}
 
+	/// <summary>
+	/// Runs only the repeater's loop. Its Display() first reads Console.CursorLeft, which throws
+	/// "The handle is invalid" on Windows when the test host has no console.
+	/// </summary>
+	private sealed class LoopOnlyRepeater : ControlRepeater
+	{
+		public void RunLoop() => DoDisplayContent(null!);
+	}
+
+	/// <summary>
+	/// Replaces the whole display, so it touches no console either.
+	/// </summary>
 	private sealed class ChooseOnDisplay(Action choose) : BlockControl
 	{
 		private const int MaxDisplays = 5;
 
 		public int Displays { get; private set; }
 
-		protected override void DoDisplayContent(ControlDisplay display)
+		protected override void DoDisplay()
 		{
 			Displays++;
 			if (Displays > MaxDisplays)
@@ -125,6 +138,8 @@ public class MenuTests
 
 			choose();
 		}
+
+		protected override void DoDisplayContent(ControlDisplay display) => throw new NotSupportedException();
 	}
 
 	[TestMethod]
