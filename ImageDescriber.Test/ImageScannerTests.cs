@@ -32,6 +32,40 @@ public class ImageScannerTests
 	}
 
 	[TestMethod]
+	public void ScanForImagesSkipsAnImageWhosePathIsTooLongAndKeepsScanning()
+	{
+		string tempDir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+		// Two 120-character folders put the image past the 256 characters ktsu.Semantics.Paths accepts
+		string deepDir = Path.Combine(tempDir, new string('a', 120), new string('b', 120));
+		string longImage = Path.Combine(deepDir, "photo.jpg");
+		string validImage = Path.Combine(tempDir, "valid.jpg");
+		Directory.CreateDirectory(deepDir);
+		TextWriter originalOut = Console.Out;
+		using StringWriter output = new();
+		try
+		{
+			File.WriteAllBytes(longImage, [0xFF, 0xD8]);
+			File.WriteAllBytes(validImage, [0xFF, 0xD8]);
+			Assert.IsGreaterThan(256, longImage.Length);
+
+			Console.SetOut(output);
+			IReadOnlyList<AbsoluteFilePath> results = ImageScanner.ScanForImages(tempDir.As<AbsoluteDirectoryPath>());
+			Console.SetOut(originalOut);
+
+			Assert.AreEqual(1, results.Count);
+			Assert.AreEqual(validImage, results[0].WeakString);
+			string text = output.ToString();
+			StringAssert.Contains(text, $"Warning: skipping {longImage}: ");
+			StringAssert.Contains(text, "Skipped 1 image(s) whose path is unsupported.");
+		}
+		finally
+		{
+			Console.SetOut(originalOut);
+			Directory.Delete(tempDir, true);
+		}
+	}
+
+	[TestMethod]
 	public void ScanForImagesReportsAFileAsNotADirectory()
 	{
 		string file = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid()}.jpg");
