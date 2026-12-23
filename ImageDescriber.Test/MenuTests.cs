@@ -247,6 +247,25 @@ public class MenuTests
 	}
 
 	[TestMethod]
+	public void ScrollMenuEntriesRunTheVerbWithTheMenuOptions()
+	{
+		// The Windows scroll menu needs a real console, so its entries are run directly. Scan is given a
+		// missing folder through the menu's -p: it reports that folder rather than asking for a path.
+		string missing = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
+		Menu menu = new() { PathString = missing };
+
+		DustInTheWind.ConsoleTools.Controls.Menus.MenuItems.LabelMenuItem[] items = Menu.CreateMenuItems([typeof(Scan), typeof(Search)], menu);
+
+		Assert.HasCount(2, items);
+		StringAssert.StartsWith(items[0].Text, "Scan");
+		StringAssert.StartsWith(items[1].Text, "Search");
+
+		string text = RunWithConsole(items[0].Command.Execute, "\n");
+		Assert.DoesNotContain("Enter the path to scan", text);
+		Assert.Contains(missing, text);
+	}
+
+	[TestMethod]
 	public void MenuWithoutOptionsLeavesTheVerbToDefaults()
 	{
 		PersistentState originalSettings = Program.Settings;

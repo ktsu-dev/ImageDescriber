@@ -87,9 +87,7 @@ internal sealed class Menu : BaseVerb<Menu>
 			Control = scrollMenu,
 		};
 
-		LabelMenuItem[] menuItems = [.. verbs.Select(verb => CreateMenuItem(verb, options))];
-
-		scrollMenu.AddItems(menuItems);
+		scrollMenu.AddItems(CreateMenuItems(verbs, options));
 		scrollMenu.AddItem(new LabelMenuItem()
 		{
 			Text = "Exit",
@@ -144,6 +142,12 @@ internal sealed class Menu : BaseVerb<Menu>
 		string? helpText = verbType.GetCustomAttribute<VerbAttribute>()?.HelpText;
 		return string.IsNullOrEmpty(helpText) ? name : $"{name} - {helpText}";
 	}
+
+	/// <summary>
+	/// The Windows scroll menu's entries, one per verb, each running a fresh verb given the menu's options.
+	/// </summary>
+	internal static LabelMenuItem[] CreateMenuItems(IEnumerable<Type> verbs, BaseVerb options) =>
+		[.. verbs.Select(verb => CreateMenuItem(verb, options))];
 
 	private static LabelMenuItem CreateMenuItem(Type verbType, BaseVerb options) => new()
 	{
