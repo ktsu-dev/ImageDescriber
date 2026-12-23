@@ -25,11 +25,11 @@ internal sealed class Menu : BaseVerb<Menu>
 		// ScrollMenu reads Console.CursorVisible, which .NET only supports on Windows
 		if (OperatingSystem.IsWindows())
 		{
-			RunScrollMenu(verbs);
+			RunScrollMenu(verbs, options);
 		}
 		else
 		{
-			RunPromptMenu(Console.In, Console.Out, [.. verbs.Select(verb => (GetMenuText(verb), CreateVerbAction(verb)))]);
+			RunPromptMenu(Console.In, Console.Out, [.. verbs.Select(verb => (GetMenuText(verb), CreateVerbAction(verb, options)))]);
 		}
 	}
 
@@ -71,7 +71,7 @@ internal sealed class Menu : BaseVerb<Menu>
 		}
 	}
 
-	private static void RunScrollMenu(Type[] verbs)
+	private static void RunScrollMenu(Type[] verbs, BaseVerb options)
 	{
 		bool exitRequested = false;
 
@@ -87,7 +87,7 @@ internal sealed class Menu : BaseVerb<Menu>
 			Control = scrollMenu,
 		};
 
-		LabelMenuItem[] menuItems = [.. verbs.Select(CreateMenuItem)];
+		LabelMenuItem[] menuItems = [.. verbs.Select(verb => CreateMenuItem(verb, options))];
 
 		scrollMenu.AddItems(menuItems);
 		scrollMenu.AddItem(new LabelMenuItem()
@@ -113,12 +113,28 @@ internal sealed class Menu : BaseVerb<Menu>
 	/// Returns an action that runs a fresh instance of the verb each time, so a path or query
 	/// entered for one run is asked for again on the next rather than silently reused.
 	/// </summary>
-	internal static Action CreateVerbAction(Type verbType) => () => CreateVerb(verbType).Execute();
+	/// <param name="verbType">The verb to run.</param>
+	/// <param name="options">
+	/// The options the menu was started with. Their -p, -e and -m are given to every verb it runs.
+	/// </param>
+	internal static Action CreateVerbAction(Type verbType, BaseVerb? options = null) => () => CreateVerb(verbType, options).Execute();
 
-	private static BaseVerb CreateVerb(Type verbType)
+	/// <summary>
+	/// Creates the verb a menu entry runs. The -p, -e and -m given with no verb are parsed onto the menu,
+	/// so they are copied onto the verb; otherwise Scan asked for the path again and every verb used the
+	/// saved endpoint and model, not the ones just given (ktsu-dev/ImageDescriber#229).
+	/// </summary>
+	internal static BaseVerb CreateVerb(Type verbType, BaseVerb? options = null)
 	{
 		BaseVerb? verb = Activator.CreateInstance(verbType) as BaseVerb;
 		Debug.Assert(verb != null);
+		if (options is not null)
+		{
+			verb.PathString = options.PathString;
+			verb.EndpointString = options.EndpointString;
+			verb.ModelString = options.ModelString;
+		}
+
 		return verb;
 	}
 
@@ -129,10 +145,10 @@ internal sealed class Menu : BaseVerb<Menu>
 		return string.IsNullOrEmpty(helpText) ? name : $"{name} - {helpText}";
 	}
 
-	private static LabelMenuItem CreateMenuItem(Type verbType) => new()
+	private static LabelMenuItem CreateMenuItem(Type verbType, BaseVerb options) => new()
 	{
 		Text = GetMenuText(verbType),
-		Command = new ActionCommand(CreateVerbAction(verbType)),
+		Command = new ActionCommand(CreateVerbAction(verbType, options)),
 		IsEnabled = true,
 	};
 }

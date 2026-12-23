@@ -204,6 +204,67 @@ public class MenuTests
 		Assert.Contains("Search results for \"cat\": 0 match(es)", text);
 	}
 
+	[TestMethod]
+	[DataRow(typeof(Scan))]
+	[DataRow(typeof(Search))]
+	[DataRow(typeof(Stats))]
+	public void MenuGivesItsPathEndpointAndModelToTheVerbItRuns(Type verbType)
+	{
+		string folder = Path.TrimEndingDirectorySeparator(Path.GetTempPath());
+		Menu menu = new() { PathString = folder, EndpointString = "http://gpu-box:11434", ModelString = "llava:13b" };
+
+		BaseVerb verb = Menu.CreateVerb(verbType, menu);
+
+		Assert.AreEqual(Path.GetFullPath(folder), verb.Path.WeakString);
+		Assert.AreEqual("http://gpu-box:11434", verb.Endpoint.WeakString);
+		Assert.AreEqual("llava:13b", verb.Model.WeakString);
+	}
+
+	[TestMethod]
+	public void MenuScanDoesNotAskForAPathGivenWithTheMenu()
+	{
+		Menu menu = new() { PathString = Path.GetTempPath() };
+		Scan scan = (Scan)Menu.CreateVerb(typeof(Scan), menu);
+		TextReader originalIn = Console.In;
+		TextWriter originalOut = Console.Out;
+		using StringReader input = new(string.Empty);
+		using StringWriter output = new();
+		bool valid;
+		try
+		{
+			Console.SetIn(input);
+			Console.SetOut(output);
+			valid = scan.ValidateArgs();
+		}
+		finally
+		{
+			Console.SetIn(originalIn);
+			Console.SetOut(originalOut);
+		}
+
+		Assert.IsTrue(valid, output.ToString());
+		Assert.DoesNotContain("Enter the path to scan", output.ToString());
+	}
+
+	[TestMethod]
+	public void MenuWithoutOptionsLeavesTheVerbToDefaults()
+	{
+		PersistentState originalSettings = Program.Settings;
+		try
+		{
+			Program.Settings = new PersistentState();
+			BaseVerb verb = Menu.CreateVerb(typeof(Search), new Menu());
+
+			Assert.AreEqual(string.Empty, verb.PathString);
+			Assert.AreEqual(Program.Settings.OllamaModel, verb.Model);
+			Assert.AreEqual(Program.Settings.OllamaEndpoint.WeakString, verb.Endpoint.WeakString);
+		}
+		finally
+		{
+			Program.Settings = originalSettings;
+		}
+	}
+
 	private static string RunWithConsole(BaseVerb verb, string input) => RunWithConsole(verb.Run, input);
 
 	/// <summary>
