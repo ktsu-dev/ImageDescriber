@@ -21,11 +21,13 @@ internal sealed class Import : BaseVerb<Import>
 	internal override bool WritesStore => true;
 
 	// Export writes PascalCase, but JS, Python and jq tooling usually write camelCase, and a
-	// case-sensitive match would leave every Hash empty and reject the whole file.
-	private static readonly JsonSerializerOptions JsonOptions = new()
+	// case-sensitive match would leave every Hash empty and reject the whole file. The known-path
+	// converter comes first so that it, not the factory, reads KnownPaths, and each import gets its
+	// own so that it reports only that import's dropped paths.
+	private static JsonSerializerOptions CreateJsonOptions(ForeignPaths.KnownPathListConverter knownPaths) => new()
 	{
 		PropertyNameCaseInsensitive = true,
-		Converters = { new RoundTripStringJsonConverterFactory() },
+		Converters = { knownPaths, new RoundTripStringJsonConverterFactory() },
 	};
 
 	[Option('i', "input", Required = false, HelpText = "Input file path (.json or .csv).")]
@@ -234,7 +236,14 @@ internal sealed class Import : BaseVerb<Import>
 		// import before anything is merged or saved, not end the process with a stack trace.
 		try
 		{
-			return JsonSerializer.Deserialize<List<ImageDescription>>(json, JsonOptions) ?? [];
+			ForeignPaths.KnownPathListConverter knownPaths = new();
+			List<ImageDescription> entries = JsonSerializer.Deserialize<List<ImageDescription>>(json, CreateJsonOptions(knownPaths)) ?? [];
+			foreach (string dropped in knownPaths.Dropped)
+			{
+				ReportDroppedPath(dropped);
+			}
+
+			return entries;
 		}
 		catch (JsonException ex)
 		{
@@ -344,7 +353,19 @@ internal sealed class Import : BaseVerb<Import>
 				// Fields: Hash, SuggestedFileName, KnownPaths, Model, DescribedAt, FileSizeBytes, Description
 				string hash = fields[0];
 				FileName suggestedFileName = fields[1].As<FileName>();
-				List<AbsoluteFilePath> knownPaths = [.. SplitKnownPaths(fields[2]).Select(p => p.As<AbsoluteFilePath>())];
+				List<AbsoluteFilePath> knownPaths = [];
+				foreach (string path in SplitKnownPaths(fields[2]))
+				{
+					if (ForeignPaths.TryConvert(path, out AbsoluteFilePath? converted))
+					{
+						knownPaths.Add(converted!);
+					}
+					else
+					{
+						ReportDroppedPath(path);
+					}
+				}
+
 				OllamaModelName model = fields[3].As<OllamaModelName>();
 				DateTime describedAt = DateTime.Parse(fields[4], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
 				long fileSizeBytes = long.Parse(fields[5], CultureInfo.InvariantCulture);
@@ -380,6 +401,13 @@ internal sealed class Import : BaseVerb<Import>
 
 		return entries;
 	}
+
+	/// <summary>
+	/// Says that a known path was dropped because it is absolute only on another operating system. Its
+	/// entry, and so its description, is still imported.
+	/// </summary>
+	private static void ReportDroppedPath(string path) =>
+		Console.WriteLine($"  Dropped path \"{path}\": it is not a path on this operating system. Its description is kept.");
 
 	private static bool IsHeader(List<string> fields) =>
 		fields.Count > 0 && fields[0].Trim().Equals("Hash", StringComparison.OrdinalIgnoreCase);

@@ -3,6 +3,7 @@
 namespace ktsu.ImageDescriber.Tests;
 
 using System.IO.Abstractions.TestingHelpers;
+using System.Text.Json;
 
 using ktsu.AppDataStorage;
 using ktsu.ImageDescriber.Verbs;
@@ -828,4 +829,87 @@ public class ImportTests
 		Assert.IsFalse(failed, output);
 		Assert.Contains("CSV file is empty or has no data rows.", output);
 	}
+
+	/// <summary>
+	/// A path that is absolute on the other operating system: Windows on POSIX, POSIX on Windows.
+	/// </summary>
+	private static string ForeignAbsolutePath => OperatingSystem.IsWindows() ? "/home/me/Pictures/a.jpg" : @"C:\Users\me\Pictures\a.jpg";
+
+	[TestMethod]
+	public void RunImportsAJsonExportFromAnotherOperatingSystemAndDropsItsForeignPaths()
+	{
+		PersistentState settings = new();
+		string hash = new('a', 64);
+		string local = Path.Combine(Path.GetTempPath(), "a.jpg");
+		string content = JsonSerializer.Serialize(new[]
+		{
+			new { Hash = hash, KnownPaths = new[] { ForeignAbsolutePath, local }, Description = "a dog" },
+		});
+
+		(bool failed, string output) = RunImport(".json", content, settings);
+
+		Assert.IsFalse(failed, output);
+		Assert.IsTrue(settings.Descriptions.TryGetValue(hash, out ImageDescription? entry), output);
+		Assert.AreEqual("a dog", entry.Description);
+		string[] expectedPaths = [local];
+		string[] storedPaths = [.. entry.KnownPaths.Select(p => p.WeakString)];
+		Assert.AreSequenceEqual(expectedPaths, storedPaths);
+		Assert.Contains($"Dropped path \"{ForeignAbsolutePath}\"", output);
+		Assert.Contains("New entries:     1", output);
+	}
+
+	[TestMethod]
+	public void RunImportsACsvExportFromAnotherOperatingSystemAndDropsItsForeignPaths()
+	{
+		PersistentState settings = new();
+		string hash = new('b', 64);
+		string local = Path.Combine(Path.GetTempPath(), "b.jpg");
+		ImageDescription original = new()
+		{
+			Hash = hash,
+			SuggestedFileName = "b.jpg".As<FileName>(),
+			KnownPaths = [local.As<AbsoluteFilePath>()],
+			Model = "llava".As<OllamaModelName>(),
+			DescribedAt = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc),
+			FileSizeBytes = 10,
+			Description = "a dog",
+		};
+		string content = Export.BuildCsv([original]).Replace(local, $"{ForeignAbsolutePath}{Export.KnownPathTerminator}{local}", StringComparison.Ordinal);
+
+		(bool failed, string output) = RunImport(".csv", content, settings);
+
+		Assert.IsFalse(failed, output);
+		Assert.IsTrue(settings.Descriptions.TryGetValue(hash, out ImageDescription? entry), output);
+		Assert.AreEqual("a dog", entry.Description);
+		string[] expectedPaths = [local];
+		string[] storedPaths = [.. entry.KnownPaths.Select(p => p.WeakString)];
+		Assert.AreSequenceEqual(expectedPaths, storedPaths);
+		Assert.Contains($"Dropped path \"{ForeignAbsolutePath}\"", output);
+		Assert.DoesNotContain("Skipping line", output);
+	}
+
+	[TestMethod]
+	public void RunStillRejectsACsvRowWithARelativePath()
+	{
+		PersistentState settings = new();
+		string content = CsvWithRows($"{new string('c', 64)},photo.jpg,relative/photo.jpg,llava,2026-01-02T03:04:05.0000000Z,10,A photo.");
+
+		(bool failed, string output) = RunImport(".csv", content, settings);
+
+		Assert.IsTrue(failed, output);
+		Assert.IsEmpty(settings.Descriptions);
+		Assert.Contains("Skipping line 2", output);
+	}
+
+	[TestMethod]
+	[DataRow(@"C:\Users\me\a.jpg", true)]
+	[DataRow("c:/Users/me/a.jpg", true)]
+	[DataRow(@"\\server\share\a.jpg", true)]
+	[DataRow("/home/me/a.jpg", true)]
+	[DataRow("relative/a.jpg", false)]
+	[DataRow(@"relative\a.jpg", false)]
+	[DataRow("C:a.jpg", false)]
+	[DataRow("", false)]
+	public void IsAbsoluteOnAnotherPlatformRecognisesWindowsAndPosixRoots(string path, bool expected) =>
+		Assert.AreEqual(expected, ForeignPaths.IsAbsoluteOnAnotherPlatform(path));
 }
