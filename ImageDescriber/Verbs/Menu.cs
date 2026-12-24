@@ -71,10 +71,18 @@ internal sealed class Menu : BaseVerb<Menu>
 		}
 	}
 
-	private static void RunScrollMenu(Type[] verbs, BaseVerb options)
-	{
-		bool exitRequested = false;
+	private static void RunScrollMenu(Type[] verbs, BaseVerb options) => CreateScrollMenu(verbs, options: options).Repeater.Display();
 
+	/// <summary>
+	/// Builds the Windows menu: a <see cref="ScrollMenu"/> that a <see cref="ControlRepeater"/> shows
+	/// again after each verb runs. The repeater loops until it is asked to close, so the Exit item
+	/// closes the repeater itself; setting a flag outside it would never be seen.
+	/// </summary>
+	/// <param name="verbs">The verbs to list above Exit.</param>
+	/// <param name="menuRepeater">The repeater to show the menu in; a new one when null. Tests pass their own.</param>
+	/// <param name="options">The options the menu was started with, given to every verb it runs.</param>
+	internal static (ControlRepeater Repeater, LabelMenuItem ExitItem) CreateScrollMenu(Type[] verbs, ControlRepeater? menuRepeater = null, BaseVerb? options = null)
+	{
 		ScrollMenu scrollMenu = new()
 		{
 			HorizontalAlignment = HorizontalAlignment.Left,
@@ -82,23 +90,22 @@ internal sealed class Menu : BaseVerb<Menu>
 			KeepHighlightingOnClose = true,
 		};
 
-		ControlRepeater menuRepeater = new()
-		{
-			Control = scrollMenu,
-		};
+		menuRepeater ??= new();
+		menuRepeater.Control = scrollMenu;
 
-		scrollMenu.AddItems(CreateMenuItems(verbs, options));
-		scrollMenu.AddItem(new LabelMenuItem()
+		LabelMenuItem[] menuItems = CreateMenuItems(verbs, options);
+
+		LabelMenuItem exitItem = new()
 		{
 			Text = "Exit",
-			Command = new ActionCommand(() => exitRequested = true),
+			Command = new ActionCommand(menuRepeater.RequestClose),
 			IsEnabled = true,
-		});
+		};
 
-		while (!exitRequested)
-		{
-			menuRepeater.Display();
-		}
+		scrollMenu.AddItems(menuItems);
+		scrollMenu.AddItem(exitItem);
+
+		return (menuRepeater, exitItem);
 	}
 
 	private sealed class ActionCommand(Action action) : ICommand
@@ -146,10 +153,10 @@ internal sealed class Menu : BaseVerb<Menu>
 	/// <summary>
 	/// The Windows scroll menu's entries, one per verb, each running a fresh verb given the menu's options.
 	/// </summary>
-	internal static LabelMenuItem[] CreateMenuItems(IEnumerable<Type> verbs, BaseVerb options) =>
+	internal static LabelMenuItem[] CreateMenuItems(IEnumerable<Type> verbs, BaseVerb? options) =>
 		[.. verbs.Select(verb => CreateMenuItem(verb, options))];
 
-	private static LabelMenuItem CreateMenuItem(Type verbType, BaseVerb options) => new()
+	private static LabelMenuItem CreateMenuItem(Type verbType, BaseVerb? options) => new()
 	{
 		Text = GetMenuText(verbType),
 		Command = new ActionCommand(CreateVerbAction(verbType, options)),

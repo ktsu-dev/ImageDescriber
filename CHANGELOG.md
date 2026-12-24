@@ -1,3 +1,19 @@
+## v1.2.22 (patch)
+
+Changes since v1.2.21:
+
+- Drive the menu test without a console (Claude)
+- [patch] Skip an image whose path Semantics.Paths refuses instead of ending the scan (Claude)
+- [patch] Close the Windows menu when Exit is chosen (Claude)
+- Keep stored paths behind a folder the scan can't read (Claude)
+- Neutralize spreadsheet formulas in the CSV export (Claude)
+
+## v1.2.22-pre.2 (prerelease)
+
+Changes since v1.2.22-pre.1:
+
+- Bump Polyfill from 12.0.0 to 12.1.0 (dependabot[bot])
+
 ## v1.2.22-pre.1 (prerelease)
 
 Changes since v1.2.21:

@@ -144,13 +144,34 @@ internal sealed class Export : BaseVerb<Export>
 
 			// Quote every field: file names may contain commas and quotes, and descriptions
 			// usually contain paragraph breaks, so no field is safe to write bare.
-			sb.AppendLine(string.Join(',', fields.Select(QuoteCsvField)));
+			sb.AppendLine(string.Join(',', fields.Select(f => QuoteCsvField(NeutralizeFormula(f)))));
 		}
 
 		return sb.ToString();
 	}
 
 	internal const char KnownPathTerminator = '\n';
+
+	/// <summary>
+	/// The characters that make Excel, LibreOffice Calc and Google Sheets read a cell as a formula.
+	/// Quoting the CSV field does not stop that: the quotes only delimit it.
+	/// </summary>
+	internal static readonly char[] FormulaTriggers = ['=', '+', '-', '@', '\t', '\r'];
+
+	/// <summary>
+	/// Prefixes a field that a spreadsheet would evaluate with an apostrophe, the OWASP CSV-injection
+	/// neutralization: Excel shows the text and hides the apostrophe. A description is model output
+	/// about images that may be untrusted, so it can start with <c>=HYPERLINK(...)</c>.
+	/// A field that is already apostrophes followed by a trigger gets one more, so that
+	/// <see cref="Import.RestoreFormula"/>, which removes exactly one, gives it back unchanged.
+	/// </summary>
+	internal static string NeutralizeFormula(string value)
+	{
+		string afterApostrophes = value.TrimStart('\'');
+		return afterApostrophes.Length > 0 && FormulaTriggers.Contains(afterApostrophes[0])
+			? "'" + value
+			: value;
+	}
 
 	private static string QuoteCsvField(string value) => $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\"";
 }
