@@ -63,12 +63,21 @@ internal static class ImageScanner
 
 		List<AbsoluteFilePath> imageFiles = [];
 		int unsupported = 0;
+		int unrepresentable = 0;
 		foreach (string file in files)
 		{
 			string extension = Path.GetExtension(file);
 			if (IsImageExtension(extension))
 			{
-				imageFiles.Add(file.As<AbsoluteFilePath>());
+				AbsoluteFilePath? image = TryConvertImagePath(file);
+				if (image is null)
+				{
+					unrepresentable++;
+				}
+				else
+				{
+					imageFiles.Add(image);
+				}
 			}
 			else if (IsUnsupportedImageExtension(extension))
 			{
@@ -81,7 +90,30 @@ internal static class ImageScanner
 			Console.WriteLine($"Skipped {unsupported} TIFF image(s): Ollama can't decode TIFF. Convert them to PNG or JPEG to describe them.");
 		}
 
+		if (unrepresentable > 0)
+		{
+			Console.WriteLine($"Skipped {unrepresentable} image(s) whose path is unsupported. Shorten or rename them to describe them.");
+		}
+
 		return imageFiles;
+	}
+
+	/// <summary>
+	/// Converts an enumerated image path, or prints a warning and returns null when ktsu.Semantics.Paths
+	/// refuses it (over 256 characters, or a character it rejects). Those are legal files, so one of them
+	/// must not end the scan of every other image in the tree.
+	/// </summary>
+	private static AbsoluteFilePath? TryConvertImagePath(string file)
+	{
+		try
+		{
+			return file.As<AbsoluteFilePath>();
+		}
+		catch (Exception ex) when (ex is ArgumentException or PathTooLongException or NotSupportedException)
+		{
+			Console.WriteLine($"Warning: skipping {file}: {ex.Message}");
+			return null;
+		}
 	}
 
 	/// <summary>
