@@ -1157,6 +1157,53 @@ public class ScanTests
 	}
 
 	[TestMethod]
+	public void PruneStaleKnownPathsKeepsAPathBehindAFolderThatBecameUnreadable()
+	{
+		if (OperatingSystem.IsWindows())
+		{
+			Assert.Inconclusive("Unix file modes are used to make the folder unreadable.");
+			return;
+		}
+
+		string root = NewTempDirectory();
+		string lockedDir = Path.Combine(root, "private");
+		Directory.CreateDirectory(lockedDir);
+		try
+		{
+			string hidden = Path.Combine(lockedDir, "hidden.jpg");
+			string gone = Path.Combine(root, "gone.jpg");
+			File.WriteAllBytes(hidden, [1, 2, 3]);
+			File.WriteAllBytes(gone, [4, 5, 6]);
+			Dictionary<string, ImageDescription> descriptions = DescribedAt(hidden, gone);
+			File.Delete(gone);
+			File.SetUnixFileMode(lockedDir, UnixFileMode.None);
+
+			try
+			{
+				_ = Directory.GetFiles(lockedDir);
+				Assert.Inconclusive("Running as a user that can read any folder, such as root.");
+			}
+			catch (UnauthorizedAccessException)
+			{
+				// The folder is unreadable, as the test needs
+			}
+
+			// File.Exists answers false for a file the caller can't reach, which is not proof it was deleted
+			(int pruned, _) = RescanAndPrune(descriptions, root);
+
+			Assert.AreEqual(1, pruned);
+			Assert.AreSequenceEqual(
+				[hidden.As<AbsoluteFilePath>()],
+				descriptions.Values.SelectMany(d => d.KnownPaths).ToList());
+		}
+		finally
+		{
+			File.SetUnixFileMode(lockedDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+			Directory.Delete(root, recursive: true);
+		}
+	}
+
+	[TestMethod]
 	public void PruneStaleKnownPathsDropsADeletedFileWhenTheScannedFolderIsAFilesystemRoot()
 	{
 		// A root such as "/" or "E:\" already ends in a separator, which TrimEndingDirectorySeparator
