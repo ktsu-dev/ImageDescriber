@@ -25,11 +25,11 @@ internal sealed class Menu : BaseVerb<Menu>
 		// ScrollMenu reads Console.CursorVisible, which .NET only supports on Windows
 		if (OperatingSystem.IsWindows())
 		{
-			RunScrollMenu(verbs);
+			RunScrollMenu(verbs, options);
 		}
 		else
 		{
-			RunPromptMenu(Console.In, Console.Out, [.. verbs.Select(verb => (GetMenuText(verb), CreateVerbAction(verb)))]);
+			RunPromptMenu(Console.In, Console.Out, [.. verbs.Select(verb => (GetMenuText(verb), CreateVerbAction(verb, options)))]);
 		}
 	}
 
@@ -71,7 +71,7 @@ internal sealed class Menu : BaseVerb<Menu>
 		}
 	}
 
-	private static void RunScrollMenu(Type[] verbs) => CreateScrollMenu(verbs).Repeater.Display();
+	private static void RunScrollMenu(Type[] verbs, BaseVerb options) => CreateScrollMenu(verbs, options: options).Repeater.Display();
 
 	/// <summary>
 	/// Builds the Windows menu: a <see cref="ScrollMenu"/> that a <see cref="ControlRepeater"/> shows
@@ -80,7 +80,8 @@ internal sealed class Menu : BaseVerb<Menu>
 	/// </summary>
 	/// <param name="verbs">The verbs to list above Exit.</param>
 	/// <param name="menuRepeater">The repeater to show the menu in; a new one when null. Tests pass their own.</param>
-	internal static (ControlRepeater Repeater, LabelMenuItem ExitItem) CreateScrollMenu(Type[] verbs, ControlRepeater? menuRepeater = null)
+	/// <param name="options">The options the menu was started with, given to every verb it runs.</param>
+	internal static (ControlRepeater Repeater, LabelMenuItem ExitItem) CreateScrollMenu(Type[] verbs, ControlRepeater? menuRepeater = null, BaseVerb? options = null)
 	{
 		ScrollMenu scrollMenu = new()
 		{
@@ -92,7 +93,7 @@ internal sealed class Menu : BaseVerb<Menu>
 		menuRepeater ??= new();
 		menuRepeater.Control = scrollMenu;
 
-		LabelMenuItem[] menuItems = [.. verbs.Select(CreateMenuItem)];
+		LabelMenuItem[] menuItems = CreateMenuItems(verbs, options);
 
 		LabelMenuItem exitItem = new()
 		{
@@ -117,12 +118,28 @@ internal sealed class Menu : BaseVerb<Menu>
 	/// Returns an action that runs a fresh instance of the verb each time, so a path or query
 	/// entered for one run is asked for again on the next rather than silently reused.
 	/// </summary>
-	internal static Action CreateVerbAction(Type verbType) => () => CreateVerb(verbType).Execute();
+	/// <param name="verbType">The verb to run.</param>
+	/// <param name="options">
+	/// The options the menu was started with. Their -p, -e and -m are given to every verb it runs.
+	/// </param>
+	internal static Action CreateVerbAction(Type verbType, BaseVerb? options = null) => () => CreateVerb(verbType, options).Execute();
 
-	private static BaseVerb CreateVerb(Type verbType)
+	/// <summary>
+	/// Creates the verb a menu entry runs. The -p, -e and -m given with no verb are parsed onto the menu,
+	/// so they are copied onto the verb; otherwise Scan asked for the path again and every verb used the
+	/// saved endpoint and model, not the ones just given (ktsu-dev/ImageDescriber#229).
+	/// </summary>
+	internal static BaseVerb CreateVerb(Type verbType, BaseVerb? options = null)
 	{
 		BaseVerb? verb = Activator.CreateInstance(verbType) as BaseVerb;
 		Debug.Assert(verb != null);
+		if (options is not null)
+		{
+			verb.PathString = options.PathString;
+			verb.EndpointString = options.EndpointString;
+			verb.ModelString = options.ModelString;
+		}
+
 		return verb;
 	}
 
@@ -133,10 +150,16 @@ internal sealed class Menu : BaseVerb<Menu>
 		return string.IsNullOrEmpty(helpText) ? name : $"{name} - {helpText}";
 	}
 
-	private static LabelMenuItem CreateMenuItem(Type verbType) => new()
+	/// <summary>
+	/// The Windows scroll menu's entries, one per verb, each running a fresh verb given the menu's options.
+	/// </summary>
+	internal static LabelMenuItem[] CreateMenuItems(IEnumerable<Type> verbs, BaseVerb? options) =>
+		[.. verbs.Select(verb => CreateMenuItem(verb, options))];
+
+	private static LabelMenuItem CreateMenuItem(Type verbType, BaseVerb? options) => new()
 	{
 		Text = GetMenuText(verbType),
-		Command = new ActionCommand(CreateVerbAction(verbType)),
+		Command = new ActionCommand(CreateVerbAction(verbType, options)),
 		IsEnabled = true,
 	};
 }
