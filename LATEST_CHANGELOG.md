@@ -1,8 +1,7 @@
-## v1.2.23 (patch)
+## v1.2.24-pre.1 (prerelease)
 
-Changes since v1.2.22:
+Changes since v1.2.23:
 
-- Merge main into claude/imagedescriber-229-menu-options (Claude)
-- Test the Windows scroll menu's entries get the menu's options (matt-edmondson)
-- Give the menu's -p, -e and -m to the verb it runs [patch] (matt-edmondson)
+- Pin ktsu SDKs to one version (github-actions[bot])
+- Bump Polyfill from 12.1.0 to 12.2.0 (dependabot[bot])
 
