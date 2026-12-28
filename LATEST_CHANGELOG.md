@@ -1,10 +1,8 @@
-## v1.2.22 (patch)
+## v1.2.23 (patch)
 
-Changes since v1.2.21:
+Changes since v1.2.22:
 
-- Drive the menu test without a console (Claude)
-- [patch] Skip an image whose path Semantics.Paths refuses instead of ending the scan (Claude)
-- [patch] Close the Windows menu when Exit is chosen (Claude)
-- Keep stored paths behind a folder the scan can't read (Claude)
-- Neutralize spreadsheet formulas in the CSV export (Claude)
+- Merge main into claude/imagedescriber-229-menu-options (Claude)
+- Test the Windows scroll menu's entries get the menu's options (matt-edmondson)
+- Give the menu's -p, -e and -m to the verb it runs [patch] (matt-edmondson)
 
