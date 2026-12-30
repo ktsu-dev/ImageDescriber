@@ -1,7 +1,8 @@
-## v1.2.24-pre.1 (prerelease)
+## v1.2.24 (patch)
 
 Changes since v1.2.23:
 
-- Pin ktsu SDKs to one version (github-actions[bot])
-- Bump Polyfill from 12.1.0 to 12.2.0 (dependabot[bot])
+- Merge main into fix/231-foreign-os-import-paths (Claude)
+- Cover the known-path converter's null, non-array and write paths (Claude)
+- Import an export from another OS, dropping only its paths that are absolute there [patch] (Claude)
 
